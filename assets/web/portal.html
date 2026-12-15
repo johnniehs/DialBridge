@@ -5,6 +5,7 @@ header,article,nav,.row{display:flex;align-items:center;justify-content:space-be
 article{border:1px solid #364043;border-radius:15px;background:linear-gradient(125deg,#14191c,#0c1012);margin:12px 0;display:block;padding:0 15px}.row{min-height:48px;border-top:1px solid #2a3032;gap:8px}.row:first-child{border:none}b{font-weight:550;font-variant-numeric:tabular-nums}em{color:var(--a);font-style:normal}canvas{display:block;width:min(100%,37vh);margin:auto}#plot{width:100%;height:124px}#temp,#phone,#board{font-size:24px}
 nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,500px);background:#0e1214;border-top:1px solid #31373a;padding-bottom:env(safe-area-inset-bottom)}button{font:inherit;border:none;background:transparent;color:#a4adb1;padding:11px;flex:1;cursor:pointer}nav button.active{color:var(--a);box-shadow:inset 0 3px}svg{display:block;margin:0 auto 3px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}#sync{background:var(--a);border-radius:12px;width:100%;color:#061310;font-weight:700;min-height:54px}button:disabled{opacity:.45}table{width:100%;text-align:center;border-collapse:collapse}td,th{padding:10px 0}th{font-weight:500;font-size:14px;color:#bac3c7}td{border-top:1px solid #293033}#diff{text-align:right;color:#ffc566;padding-bottom:12px}#msg{text-align:center}
 #update input{width:100%;min-width:0;box-sizing:border-box;background:#080d0f;color:#fff;border-radius:10px;border:1px solid #384347;padding:12px;font:inherit}#update p{line-height:1.65}#update article{padding:16px}#update label{display:block;margin:12px 0 6px}#update progress{width:100%;accent-color:var(--a);margin:14px 0 0}#change{width:100%;margin:12px 0;border:1px solid var(--a);color:var(--a);border-radius:12px}#upload{background:var(--a);color:#08110f;font-weight:700;border-radius:12px;width:100%;min-height:52px}#result{display:block;overflow-wrap:anywhere;line-height:1.6}nav button{padding:11px 2px}
+nav button{padding:10px 2px;font-size:14px}#logState,#entries p{white-space:pre-line;line-height:1.7}#logs button{background:#1c2629;border-radius:12px;color:var(--a);font-weight:600}#logs .row{gap:12px}#logs #saveLogs{background:var(--a);color:#071813}#entries small{color:#a7afb3}#entries article{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:17px}#entries strong{color:var(--a)}#entries p{margin:0;color:#c1c9cb}
 </style>
 <header><span><em>◴</em> 仪表控制中心</span><small id="link">连接屏板中</small></header>
 <section><h1>系统概览</h1><canvas width="660" height="660" id="dial"></canvas>
@@ -26,7 +27,10 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,5
 <label for="fresh">新密码</label><input id="fresh" required type="password" autocomplete="new-password" minlength="8" maxlength="63" placeholder="8 至 63 位英文、数字或符号">
 <label for="again">确认新密码</label><input id="again" required type="password" autocomplete="new-password" maxlength="63">
 <button id="change">保存新密码</button><small id="changed" role="status"></small></form></details></article></section>
-<nav><button class="active"><svg viewBox="0 0 24 24"><path d="M3 19a10 10 0 1 1 18 0H3M12 14l5-6"/></svg>概览</button><button><svg viewBox="0 0 24 24"><path d="M3 3v6a5 5 0 0 0 10 0V3M8 14v2a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2.5"/></svg>诊断</button><button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>校时</button><button><svg viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M3 15v5h18v-5"/></svg>升级</button></nav>
+<section hidden id="logs"><h1>运行日志</h1><p id="logState" role="status"></p>
+<div class="row"><button id="reloadLogs">刷新</button><button id="saveLogs" disabled>导出 JSON</button></div>
+<p>最多保留 50 条异常。未校时显示开机时长，恢复以收到有效车机数据为准。</p><div id="entries"></div></section>
+<nav><button class="active"><svg viewBox="0 0 24 24"><path d="M3 19a10 10 0 1 1 18 0H3M12 14l5-6"/></svg>概览</button><button><svg viewBox="0 0 24 24"><path d="M3 3v6a5 5 0 0 0 10 0V3M8 14v2a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2.5"/></svg>诊断</button><button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>校时</button><button><svg viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M3 15v5h18v-5"/></svg>升级</button><button><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h4"/></svg>日志</button></nav>
 <script>
 const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v??'--',kb=v=>v>=0?(v/1024).toFixed(1)+' KB':'--';
 let tab=0,data={},accent='#66ffcb',historyPoints=[],stamp,received=0,timer,active=null,syncing=false;
@@ -141,7 +145,65 @@ $('sync').onclick=async()=>{
   if(ctrl===active)put('msg','未能确认，请检查连接后重试')
  }finally{finish(ctrl)}
 };
-document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i;document.querySelectorAll('section').forEach((s,j)=>s.hidden=j!==i);document.querySelector('button.active').classList.remove('active');b.classList.add('active');render();poll()});
+// 当前日志快照只保留在浏览器内存中，重新读取时先撤销旧的导出入口。
+let logSnapshot=null;
+// 复位编号沿用芯片返回值，未知原因保留原始编号。
+const resetNames=['未知','上电','外部复位','软件复位','程序异常','中断看门狗','任务看门狗','看门狗','睡眠唤醒','欠压','总线复位','USB 复位','调试复位','熔丝异常','电源波动','处理器锁死'];
+// 固件保存的页面标识与中文名称对应，旧版记录允许没有现场。
+const pageNames={main:'主仪表',minimal:'极简仪表',trip:'胎压',settings:'设置',p4:'车机控制',options:'车机选项',seat:'副驾座椅',boot:'启动',unknown:'未记录'};
+// 将毫秒换成时分秒，不受时区影响，超过一天继续累计小时。
+function duration(ms){
+ const s=Math.floor(ms/1000);
+ return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':')
+}
+// 使用纯文本创建事件卡片，原始代码保留在导出文件中。
+function logCard(e){
+ const card=document.createElement('article');
+ const title=document.createElement('strong'),time=document.createElement('small'),detail=document.createElement('p');
+ const result=e.recovery?(e.recovery/1000).toFixed(2)+' 秒后恢复':'未记录恢复时间';
+ title.textContent=e.reset?'异常重启 · '+(resetNames[e.reset]||e.reset):'蓝牙断联 · '+result;
+ time.textContent='#'+e.id+'  ·  '+(e.epoch?new Date(e.epoch*1000).toLocaleString():(e.ms||e.page!=='unknown')?'开机后 '+duration(e.ms):'时间未知');
+ detail.textContent=e.page==='unknown'?'无现场快照':pageNames[e.page]+' · '+(e.online?'采样时在线':'采样时离线')+' · 可用 '+kb(e.heap)+'\n最大连续内存 '+kb(e.largest);
+ if(!e.reset){
+  detail.textContent+='\n阶段 '+e.stage+' · 原因码 '+e.reason+' · 丢包 '+e.drops;
+  if(e.failure)detail.textContent+='\n请求 '+e.failure+' · 写入码 '+e.write+' · '+e.elapsed+' ms'
+ }
+ card.append(title,time,detail);
+ return card
+}
+// 进入页面或点刷新时才请求，网络失败时禁止下载旧内容。
+async function loadLogs(){
+ if($('reloadLogs').disabled)return;
+ logSnapshot=null;
+ $('saveLogs').disabled=$('reloadLogs').disabled=true;
+ $('entries').replaceChildren();
+ put('logState','读取中…');
+ const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),5000);
+ try{
+  const res=await fetch('/logs',{cache:'no-store',signal:ctrl.signal});
+  if(!res.ok)throw Error();
+  const x=await res.json();
+  if(x.schema!==1||!Array.isArray(x.events)||x.events.length>50)throw Error();
+  $('entries').replaceChildren(...x.events.map(logCard));
+  put('logState','v'+x.firmware+' · 本次启动 '+(resetNames[x.bootReason]||x.bootReason)+' · 已运行 '+duration(x.uptime)+'\n'+
+   (x.events.length?'最近 '+x.events.length+' 条异常':'暂无异常记录')+' · 本次限频跳过 '+x.skipped+' 次 · 存储错误 '+x.errors+' 次');
+  logSnapshot=x;
+  $('saveLogs').disabled=false
+ }catch{put('logState','读取失败，请检查屏板热点后刷新')}
+ finally{clearTimeout(timeout);$('reloadLogs').disabled=false}
+}
+// 仅导出画面对应的快照，浏览器接管下载后释放临时地址。
+$('saveLogs').onclick=()=>{
+ if(!logSnapshot)return;
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(logSnapshot,null,2)],{type:'application/json'}));
+ a.download='DialBridge-v'+logSnapshot.firmware+'-'+Date.now()+'.json';
+ document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+};
+$('reloadLogs').onclick=loadLogs;
+// 切换栏目后回到页首，日志页只在进入时加载一次。
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i;window.scrollTo(0,0);if(i===4)loadLogs();document.querySelectorAll('section').forEach((s,j)=>s.hidden=j!==i);document.querySelector('button.active').classList.remove('active');b.classList.add('active');render();poll()});
 // 后台或浏览器历史缓存可能暂停计时。返回前台必须重新获取屏板快照。
 function suspend(){
  cancelRequest();data={};render()
@@ -246,6 +308,7 @@ $('credentials').onsubmit=async e=>{
  finally{clearTimeout(limit);updating=false;$('change').disabled=false;ready();poll()}
 };
 if(location.hash==='#update'||pending())document.querySelectorAll('nav button')[3].click();
+else if(location.hash==='#logs')document.querySelectorAll('nav button')[4].click();
 info().catch(()=>put('fw','读取失败，请刷新'));
 setInterval(()=>{if(tab===2&&!document.hidden)clocks()},1000);poll()
 </script></html>

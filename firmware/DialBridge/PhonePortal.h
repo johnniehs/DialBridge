@@ -75,6 +75,59 @@ static esp_err_t status(httpd_req_t *req) {
   return httpd_resp_send(req, json, n);
 }
 
+// 旧版阶段字符串只允许短标识符，避免损坏的数据破坏导出格式。
+static void cleanLabel(char (&value)[16]) {
+  value[15] = 0;
+  for (char *p=value; *p; ++p)
+    if (!isalnum((unsigned char)*p) && *p!='-' && *p!='_') *p='_';
+}
+
+// 网页任务按条发送，串口手动查询传入空指针。发送失败时立即退出并释放存储句柄。
+static esp_err_t logs(httpd_req_t *req) {
+  using namespace linkHistory;
+  Preferences store;
+  if (!store.begin("ble-history",true)) {
+    if (req) return httpd_resp_send_500(req);
+    Serial.println("Log unavailable");
+    return ESP_FAIL;
+  }
+  if (req) {
+    httpd_resp_set_type(req,"application/json");
+    httpd_resp_set_hdr(req,"Cache-Control","no-store");
+  }
+  char line[480];
+  // 共用单条缓冲区，每次格式化后先检查长度，再交给对应的输出设备。
+  auto sendLine = [&](int n) {
+    if (n<0 || n>=int(sizeof line)) return false;
+    if (req) return httpd_resp_send_chunk(req,line,n)==ESP_OK;
+    return Serial.write((const uint8_t *)line,n)==size_t(n);
+  };
+  const uint32_t top = newest.load();
+  if (!sendLine(snprintf(line,sizeof line,
+      R"({"schema":1,"firmware":%u,"bootReason":%d,"uptime":%u,"events":[)",
+      unsigned(DIAL_VERSION),int(esp_reset_reason()),unsigned(millis())))) return ESP_FAIL;
+  bool first = true;
+  for (uint32_t i=0; i<top && i<capacity; ++i) {
+    Record r{};
+    if (!lookup(store,top-i,r)) continue;
+    Event &e = r.event;
+    cleanLabel(e.stage);
+    cleanLabel(e.failure);
+    int n = snprintf(line,sizeof line,
+      R"(%s{"id":%u,"fw":%u,"epoch":%u,"ms":%u,"reset":%u,"page":"%s","online":%u,"heap":%u,"largest":%u,"link":%u,"drops":%u,"reason":%d,"stage":"%s","failure":"%s","http":%d,"write":%d,"elapsed":%u,"recovery":%u})",
+      first?"":",",r.id,unsigned(r.firmware),r.epoch,e.uptime,unsigned(r.reset),pageName(r.page),
+      unsigned(r.online),r.heap,r.largest,e.connection,e.drops,e.reason,e.stage,e.failure,e.http,
+      e.writeCode,e.elapsed,r.recovery);
+    if (!sendLine(n)) return ESP_FAIL;
+    first = false;
+  }
+  if (!sendLine(snprintf(line,sizeof line, R"(],"errors":%u,"skipped":%u})",
+      unsigned(linkHistory::errors.load()),unsigned(skipped.load())))) return ESP_FAIL;
+  if (req) return httpd_resp_send_chunk(req,nullptr,0);
+  Serial.println();
+  return ESP_OK;
+}
+
 // 仅允许本地页面通过自定义请求头校时。传入统一时间戳，时区在显示端处理。
 static esp_err_t syncClock(httpd_req_t *req) {
   char host[32], stamp[11];

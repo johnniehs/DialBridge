@@ -706,7 +706,7 @@ static void worker(void *) {
     // 关闭或重置首先取消座椅，然后清空旧命令和会话数据。
     // 重连不能复播上次点击。
     if (resetPeer.exchange(false) || !enabled) {
-      linkHistory::begin(0);
+      linkHistory::cancel();
       cancelSeatSession();
       lastLive = quick::Telemetry{};
       trustSampled = 0;
@@ -987,6 +987,7 @@ static void worker(void *) {
       t.status = "P4 ONLINE";
       lastLive = t;
       publish(t);
+      linkHistory::recovered();
       reportRadio();
       if (health::wanted.load()) {
         health::sample(t.session);

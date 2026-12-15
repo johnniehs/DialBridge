@@ -62,7 +62,7 @@ static bool open() {
   cfg.lru_purge_enable = true;
   cfg.recv_wait_timeout = cfg.send_wait_timeout = 1;
   cfg.stack_size = 10240;
-  cfg.max_uri_handlers = 7;
+  cfg.max_uri_handlers = 8;
   if (!WiFi.softAP(hotspot::name,password,6,false,1) ||
       !WiFi.softAPConfig(ip,ip,IPAddress(255,255,255,0)) || WiFi.softAPIP() != ip ||
       httpd_start(&server,&cfg) != ESP_OK) {
@@ -71,6 +71,7 @@ static bool open() {
   }
   publish();
   httpd_uri_t routes[] = {{"/",HTTP_GET,page,nullptr},{"/state",HTTP_GET,status,nullptr},
+    {"/logs",HTTP_GET,logs,nullptr},
     {"/health",HTTP_GET,status,&lastDiagnostic},{"/time",HTTP_POST,syncClock,nullptr},
     {"/ota/info",HTTP_GET,upgrade::info,nullptr},{"/ota/upload",HTTP_POST,upgrade::upload,nullptr},
     {"/wifi/password",HTTP_POST,hotspot::change,nullptr}};

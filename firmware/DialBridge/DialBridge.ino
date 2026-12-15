@@ -22,6 +22,14 @@ static bool touchReady, panelReady;
 #include <Preferences.h>
 #include <WiFi.h>
 #include "PhonePortal.h"
+
+// 页面编号随日志保存，已有编号保持不变。弹层优先于下方的仪表。
+static uint8_t currentLogPage() {
+  if (quick::booting) return 8;
+  if (quick::opened) return 4;
+  if (quick::controlPage) return quick::seatPage ? 7 : quick::optionsPage ? 6 : 5;
+  return quick::minimalPage ? 2 : quick::trip ? 3 : 1;
+}
 #include <esp32-hal-bt.h>
 #include <esp32-hal-alloc-ble-mem.h>
 // pmu：AXP2101 电源管理驱动，读取电池及电源键事件。
@@ -570,6 +578,7 @@ void setup() {
   Serial.begin(115200);
   pinMode(PA, OUTPUT);
   voice::power(false);
+  linkHistory::init();
   Wire.begin(IIC_SDA, IIC_SCL);
   // 先给图形对象保留固定容量，再分配可选的翻屏缓存。
   // 外部内存不可用时尝试内部内存，不能把空指针交给图形库。
@@ -658,6 +667,7 @@ void loop() {
   static bool multiple;
   static uint32_t lastPower;
   uint32_t now = millis();
+  linkHistory::tick(currentLogPage(),quick::state.bt && quick::telemetry.online,linkp4::droppedPackets.load());
   lv_tick_inc(now - last);
   last = now;
   // 低电量时留在启动提示，直到电源条件允许。
@@ -690,6 +700,8 @@ void loop() {
   }
   if (input == 'H' || input == 'J')
     portal::probeHealth(input == 'H');
+  // 手动导出与网页相同的内容，热点关闭时也可通过串口读取。
+  if (input == 'L') portal::logs(nullptr);
   if (input == 'V')
     linkp4::capabilityProbe = true;
   if (input == 'I')
@@ -786,13 +798,7 @@ void loop() {
                   quick::telemetry.options[0], quick::telemetry.options[1], quick::telemetry.options[2],
                   quick::telemetry.options[3], quick::options::canService(),
                   quick::palette[quick::state.skin]);
-    const char *page = quick::opened        ? "settings"
-                       : quick::controlPage ? (quick::seatPage      ? "seat"
-                                               : quick::optionsPage ? "options"
-                                                                    : "p4")
-                       : quick::minimalPage ? "minimal"
-                       : quick::trip        ? "trip"
-                                            : "main";
+    const char *page = linkHistory::pageName(currentLogPage());
     Serial.printf("extra strobe=%d smartshift=%d pending=%u reply=%u notice=%u\n",
                   quick::telemetry.options[quick::options::Strobe],
                   quick::telemetry.options[quick::options::SmartShift],
