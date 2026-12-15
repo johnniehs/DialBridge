@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 918 156" role="img" aria-labelledby="title desc">
+  <title id="title">仪表数据链路</title>
+  <desc id="desc">ESP32-S3 屏板通过 BLE 连接 P4-3CAN，后者通过 CAN 与车辆通信。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="12" refX="8" refY="6"
+            orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M2 1 8 6 2 11" fill="none" stroke="#778694" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="918" height="156" rx="18" fill="#fff"/>
+  <g fill="#e5f3ff" stroke="#d2dfe9" stroke-width="2">
+    <rect x="16" y="30" width="228" height="96" rx="24"/>
+    <rect x="402" y="30" width="222" height="96" rx="24"/>
+    <rect x="782" y="30" width="120" height="96" rx="24"/>
+  </g>
+  <g stroke="#778694" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)">
+    <path d="M256 78H390"/>
+    <path d="M636 78H770"/>
+  </g>
+  <g fill="#f5faff" stroke="#c9dbea" stroke-width="2">
+    <rect x="288" y="55" width="70" height="46" rx="23"/>
+    <rect x="666" y="55" width="74" height="46" rx="23"/>
+  </g>
+  <g text-anchor="middle" fill="#00549e" font-family="Segoe UI, Microsoft YaHei, PingFang SC, sans-serif" font-size="25" font-weight="600">
+    <text x="130" y="87">ESP32-S3 屏板</text>
+    <text x="513" y="87">P4-3CAN</text>
+    <text x="842" y="87">车辆</text>
+    <text x="323" y="86" font-size="21">BLE</text>
+    <text x="703" y="86" font-size="21">CAN</text>
+  </g>
+</svg>

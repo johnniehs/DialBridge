@@ -1,0 +1,251 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>仪表控制中心</title>
+<style>
+*{box-sizing:border-box}body{--a:#66ffcb;color:#f4f6f7;background:#090b0d;margin:auto;max-width:500px;font:16px system-ui,sans-serif;padding:0 18px calc(94px + env(safe-area-inset-bottom))}
+header,article,nav,.row{display:flex;align-items:center;justify-content:space-between}header{font-weight:650;font-size:19px;padding:20px 0;border-bottom:1px solid #343a3d}small,p{font-size:13px;color:#a7afb3;font-weight:400}small{color:var(--a)}h1{font-size:26px;margin:16px 0 12px}h1:after{content:"";display:block;background:var(--a);height:3px;width:34px;margin-top:9px}
+article{border:1px solid #364043;border-radius:15px;background:linear-gradient(125deg,#14191c,#0c1012);margin:12px 0;display:block;padding:0 15px}.row{min-height:48px;border-top:1px solid #2a3032;gap:8px}.row:first-child{border:none}b{font-weight:550;font-variant-numeric:tabular-nums}em{color:var(--a);font-style:normal}canvas{display:block;width:min(100%,37vh);margin:auto}#plot{width:100%;height:124px}#temp,#phone,#board{font-size:24px}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,500px);background:#0e1214;border-top:1px solid #31373a;padding-bottom:env(safe-area-inset-bottom)}button{font:inherit;border:none;background:transparent;color:#a4adb1;padding:11px;flex:1;cursor:pointer}nav button.active{color:var(--a);box-shadow:inset 0 3px}svg{display:block;margin:0 auto 3px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}#sync{background:var(--a);border-radius:12px;width:100%;color:#061310;font-weight:700;min-height:54px}button:disabled{opacity:.45}table{width:100%;text-align:center;border-collapse:collapse}td,th{padding:10px 0}th{font-weight:500;font-size:14px;color:#bac3c7}td{border-top:1px solid #293033}#diff{text-align:right;color:#ffc566;padding-bottom:12px}#msg{text-align:center}
+#update input{width:100%;min-width:0;box-sizing:border-box;background:#080d0f;color:#fff;border-radius:10px;border:1px solid #384347;padding:12px;font:inherit}#update p{line-height:1.65}#update article{padding:16px}#update label{display:block;margin:12px 0 6px}#update progress{width:100%;accent-color:var(--a);margin:14px 0 0}#change{width:100%;margin:12px 0;border:1px solid var(--a);color:var(--a);border-radius:12px}#upload{background:var(--a);color:#08110f;font-weight:700;border-radius:12px;width:100%;min-height:52px}#result{display:block;overflow-wrap:anywhere;line-height:1.6}nav button{padding:11px 2px}
+</style>
+<header><span><em>◴</em> 仪表控制中心</span><small id="link">连接屏板中</small></header>
+<section><h1>系统概览</h1><canvas width="660" height="660" id="dial"></canvas>
+<article><div class="row"><span><em>▰</em>　屏板电量</span><b id="battery"></b></div><div class="row"><span><em>ᛒ</em>　蓝牙连接</span><b id="ble"></b></div><div class="row"><span>▣　屏板可用内存</span><b id="heap"></b></div><div class="row"><span>◌　通知丢包</span><b id="drops"></b></div></article></section>
+<section hidden><h1>P4 诊断</h1><small id="version"></small><article><div class="row">芯片温度<b id="temp"></b></div><canvas id="plot" width="640" height="240"></canvas><p>本次浏览 · 最近 60 个温度样本</p></article>
+<article><div class="row">可用内存<b id="pheap"></b></div><div class="row">最大连续内存<b id="largest"></b></div><div class="row">上次重启<b id="reset"></b></div></article>
+<article><table><thead><tr><th>通道</th><th>RUNNING</th><th>LIVE</th></tr></thead><tbody id="can"></tbody></table></article><p>亮点表示正常，灰点表示未运行或无流量。缺少有效数据时显示 --。</p></section>
+<section hidden><h1>时间校准</h1><canvas id="watch" width="660" height="660"></canvas><article><div class="row">手机时间<b id="phone"></b></div><div class="row">屏板时间<b id="board"></b></div><div id="diff"></div></article><button id="sync" disabled>↻　同步手机时间</button><p id="msg" role="status"></p><article><div class="row">显示时区<b>北京时间 UTC+8</b></div></article></section>
+<section hidden id="update"><h1>屏板升级</h1>
+<article><div class="row">当前运行版本<b id="fw">读取中</b></div><div class="row">目标版本<b id="target">未选择</b></div></article>
+<article><label for="file">选择签名固件</label><input type="file" id="file" accept=".bin,application/octet-stream">
+<p>仅支持 DialBridge 的 .ota.bin 文件。请停车后操作，接通电源或保证屏板电量至少 30%。</p>
+<p>请保持屏板快捷设置打开，上传期间不要断电或切换网络。</p>
+<button id="upload" disabled>校验并升级</button><progress id="progress" max="100" value="0"></progress>
+<small id="result" role="status">等待选择文件</small></article>
+<article><details><summary>更改 Wi-Fi 密码</summary>
+<p><span id="ssid">屏板热点</span> 的初始密码为 12345678。修改后请在屏板上关闭再打开 Wi-Fi，用新密码重新连接。</p>
+<form id="credentials"><label for="old">当前密码</label><input id="old" required type="password" autocomplete="current-password" maxlength="63">
+<label for="fresh">新密码</label><input id="fresh" required type="password" autocomplete="new-password" minlength="8" maxlength="63" placeholder="8 至 63 位英文、数字或符号">
+<label for="again">确认新密码</label><input id="again" required type="password" autocomplete="new-password" maxlength="63">
+<button id="change">保存新密码</button><small id="changed" role="status"></small></form></details></article></section>
+<nav><button class="active"><svg viewBox="0 0 24 24"><path d="M3 19a10 10 0 1 1 18 0H3M12 14l5-6"/></svg>概览</button><button><svg viewBox="0 0 24 24"><path d="M3 3v6a5 5 0 0 0 10 0V3M8 14v2a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2.5"/></svg>诊断</button><button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>校时</button><button><svg viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M3 15v5h18v-5"/></svg>升级</button></nav>
+<script>
+const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v??'--',kb=v=>v>=0?(v/1024).toFixed(1)+' KB':'--';
+let tab=0,data={},accent='#66ffcb',historyPoints=[],stamp,received=0,timer,active=null,syncing=false;
+// 圆盘由手机绘制，角度从正上方顺时针计算。
+function dial(clock,seconds){
+ const c=$(clock?'watch':'dial').getContext('2d');
+ c.setTransform(2,0,0,2,330,330);c.clearRect(-165,-165,330,330);
+ const rad=a=>a*Math.PI/180,xy=(a,r)=>[Math.sin(rad(a))*r,-Math.cos(rad(a))*r];
+ function stroke(a,b,w,color){c.beginPath();c.moveTo(...a);c.lineTo(...b);c.strokeStyle=color;c.lineWidth=w;c.stroke()}
+ function ring(r,color,w,start=-180,end=180){c.beginPath();c.arc(0,0,r,rad(start-90),rad(end-90));c.lineWidth=w;c.strokeStyle=color;c.stroke()}
+ function label(v,x,y,size,color='#fff'){c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';c.font='600 '+size+'px system-ui';c.fillText(v,x,y)}
+ let bg=c.createRadialGradient(0,0,40,0,0,158);bg.addColorStop(0,'#08090a');bg.addColorStop(.92,'#15191b');bg.addColorStop(1,'#050606');ring(79,bg,158);ring(159,'#545a5d',1);
+ for(let i=0;i<(clock?60:51);i++){
+  let a=clock?i*6:i*5.1-127.5,major=i%5===0;
+  stroke(xy(a,major?117:128),xy(a,134),major?2.4:1,major?'white':'#727a80');
+  if(!clock&&major)label(i*4,...xy(a,102),13)
+ }
+ if(clock){
+  [seconds/120,seconds/10,seconds*6].forEach((a,i)=>stroke(xy(a,-11),xy(a,[70,104,119][i]),[7,4,1][i],accent));ring(7,accent,2);return
+ }
+ ring(145,'#283338',5,-127.5,127.5);
+ let v=data.speed;
+ if(v>0)ring(145,accent,5,-127.5,-127.5+255*Math.min(v,200)/200);
+ label(v>=0?v:'--',0,-8,62);label('km/h',0,35,17);label(data.gear||'-',0,81,28,accent);label('ESP32-S3    '+(running?'v'+running.version:''),0,121,12,'#bac4c8')
+}
+// 温度按采样编号去重，离线时清掉旧趋势。
+function plot(){
+ const c=$('plot').getContext('2d');c.clearRect(0,0,640,240);
+ if(data.temp>-1000&&data.stamp!==stamp){stamp=data.stamp;historyPoints.push(data.temp/10);if(historyPoints.length>60)historyPoints.shift()}
+ const lo=Math.floor(Math.min(...historyPoints))-1,hi=Math.ceil(Math.max(...historyPoints))+1;
+ if(!historyPoints.length){c.fillStyle='#929da1';c.font='24px system-ui';c.fillText('等待有效温度样本',190,130);return}
+ for(let i=0;i<=4;i++){let y=20+50*i;c.fillStyle='#354044';c.fillRect(70,y,570,1);c.fillStyle='#abb6ba';c.font='20px system-ui';c.fillText((hi-i*(hi-lo)/4).toFixed(1),0,y+6)}
+ c.strokeStyle=c.fillStyle=accent;c.lineWidth=4;c.beginPath();
+ historyPoints.forEach((v,i)=>{let x=74+i*558/Math.max(1,historyPoints.length-1),y=220-(v-lo)*200/(hi-lo);c.lineTo(x,y);c.fillRect(x-3,y-3,6,6)});c.stroke()
+}
+function clocks(){
+ const now=Math.floor(Date.now()/1000),board=data.clock>=1704067200?data.clock+Math.floor((performance.now()-received)/1000):0;
+ const fmt=t=>new Date((t+28800)*1000).toISOString().slice(11,19);
+ put('phone',fmt(now));put('board',board?fmt(board):'--:--:--');dial(true,(now+28800)%43200);
+ const delta=now-board,n=Math.abs(delta);
+ put('diff',!data.color?'屏板未连接':!board?'屏板待校准':n<=1?'时间一致':(delta>0?'慢 ':'快 ')+Math.floor(n/60)+' 分 '+n%60+' 秒')
+}
+function render(){
+ accent=data.color||accent;document.body.style.setProperty('--a',accent);put('link',data.color?'● 屏板已连接':'屏板离线');$('sync').disabled=!data.color||syncing;
+ if(!data.color)put('msg','');if(!data.online||data.temp===-1000){historyPoints=[];stamp=undefined}
+ if(tab===0){dial(false);put('battery',(['','充电中','外接电源','放电中','无电池'][data.power]||'')+'  '+(data.battery>=0?data.battery+'%':'--'));put('ble',!data.color?'--':data.online?'P4 在线':'P4 离线');put('heap',kb(data.heap));put('drops',data.drops)}
+ if(tab===1){
+ put('version',data.version||'P4 版本 --');put('temp',data.temp>-1000?(data.temp/10).toFixed(1)+' °C':'--');plot();
+ put('pheap',kb(data.pheap));put('largest',kb(data.largest));put('reset',data.reset==='SOFTWARE_RESET'?'软件复位':data.reset||'--');
+ const dot=i=>data.can?.[i]===1?'<em>●</em>':data.can?.[i]===0?'<span style="color:#687178">●</span>':'--';
+ $('can').innerHTML=[0,1,2].map(i=>'<tr><td>CAN '+(i+1)+'</td><td>'+dot(2*i)+'</td><td>'+dot(2*i+1)+'</td></tr>').join('')
+ }
+ if(tab===2)clocks()
+}
+// 同时只保留一条请求。取消后即使旧响应迟到，也不能覆盖校时回读或重连后的新值。
+function cancelRequest(){
+ clearTimeout(timer);
+ if(active)active.abort();
+ active=null;
+ syncing=false;
+}
+async function request(ctrl,url,options={}){
+ const id=setTimeout(()=>ctrl.abort(),3500);
+ try{
+  const r=await fetch(url,{...options,signal:ctrl.signal,cache:'no-store'});
+  if(!r.ok)throw Error();
+  const body=await r.text();
+  if(ctrl!==active||ctrl.signal.aborted)throw Error();
+  return body
+ }finally{clearTimeout(id)}
+}
+// 拒绝错误页面、缺失时钟、字符串时间戳和越界值。未校时的屏板允许返回零。
+async function readState(ctrl,url){
+ const v=JSON.parse(await request(ctrl,url));
+ if(!v||!Number.isSafeInteger(v.clock)||v.clock<0||v.clock>=4102444800||
+    !/^#[0-9a-f]{6}$/i.test(v.color)||![0,1].includes(v.online))throw Error();
+ return v
+}
+function finish(ctrl){
+ if(ctrl!==active)return;
+ active=null;syncing=false;render();
+ if(!document.hidden)timer=setTimeout(poll,tab===0?1000:2000)
+}
+async function poll(){
+ clearTimeout(timer);
+ if(document.hidden||active||updating)return;
+ const ctrl=active=new AbortController();
+ try{
+  const next=await readState(ctrl,tab===1?'/health':'/state');
+  if(ctrl===active){
+   data=next;received=performance.now();
+   // 另一台设备完成升级或热点重启后，原来打开的页面也要更新版本。
+   if(Number.isInteger(next.boot)&&(!running||next.boot!==running.boot||next.firmware!==running.version))await info()
+  }
+ }catch{if(ctrl===active)data={}}
+ finally{finish(ctrl)}
+}
+$('sync').onclick=async()=>{
+ if(syncing||!data.color||document.hidden)return;
+ cancelRequest();
+ const ctrl=active=new AbortController();
+ syncing=true;render();put('msg','正在校准…');
+ try{
+  const ack=await request(ctrl,'/time',{method:'POST',headers:{'X-Clock':String(Math.floor(Date.now()/1000))}});
+  if(ack!=='ok')throw Error();
+  const result=await readState(ctrl,'/state');
+  if(ctrl!==active)return;
+  data=result;received=performance.now();
+  if(Math.abs(result.clock-Date.now()/1000)>2)throw Error();
+  put('msg','校时成功，已回读确认')
+ }catch{
+  if(ctrl===active)put('msg','未能确认，请检查连接后重试')
+ }finally{finish(ctrl)}
+};
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{tab=i;document.querySelectorAll('section').forEach((s,j)=>s.hidden=j!==i);document.querySelector('button.active').classList.remove('active');b.classList.add('active');render();poll()});
+// 后台或浏览器历史缓存可能暂停计时。返回前台必须重新获取屏板快照。
+function suspend(){
+ cancelRequest();data={};render()
+}
+document.addEventListener('visibilitychange',()=>document.hidden?suspend():poll());
+window.addEventListener('pagehide',suspend);
+window.addEventListener('pageshow',e=>{if(e.persisted)poll()});
+// 升级页只读取文件的固定头和末尾摘要，浏览器直接上传文件，不做整包编码。
+const hotspotName=()=>running?.ssid||'屏板热点';
+let running=null,candidate=null,updating=false;
+const bin=$('file'),button=$('upload'),bar=$('progress');
+const notice=t=>put('result',t);
+function ready(){
+ button.disabled=updating||!running||!candidate||candidate.version<running.version;
+}
+function pending(){try{return JSON.parse(localStorage.getItem('dial-pending'))}catch{return null}}
+function remember(v){try{if(v)localStorage.setItem('dial-pending',JSON.stringify(v));else localStorage.removeItem('dial-pending')}catch{}}
+async function info(){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000);
+ try{
+  const r=await fetch('/ota/info',{cache:'no-store',signal:ctrl.signal});
+  if(!r.ok)throw Error();
+  const x=await r.json();
+  if(!Number.isInteger(x.version)||!Number.isInteger(x.boot)||!/^[0-9a-f]{64}$/.test(x.hash))throw Error();
+  running=x;put('ssid',hotspotName());put('fw','v'+x.version+' · '+x.slot);ready();
+  const p=pending();
+  if(p&&p.boot!==x.boot){
+   notice(p.hash===x.hash&&p.version===x.version?'升级成功，已核对运行版本与镜像摘要':'启动镜像与目标不符，请检查屏板');
+   if(!updating)remember(null);
+  }else if(p&&!updating)notice('尚未确认重启，请重新连接 '+hotspotName()+' 后刷新');
+  return x;
+ }finally{clearTimeout(timer)}
+}
+
+bin.onchange=async()=>{
+ const f=bin.files[0];candidate=null;bar.value=0;put('target','未选择');ready();
+ if(!f)return;
+ try{
+  if(!/\.bin$/i.test(f.name)||f.size<65696||f.size>0x480000+160)throw Error();
+  const h=new Uint8Array(await f.slice(0,196).arrayBuffer()),d=new DataView(h.buffer);
+  const version=d.getUint32(16,true);
+  if(String.fromCharCode(...h.slice(0,15))!=='DialBridge-S3-1'||h[15]||d.getUint32(20,true)!==f.size-160||h[160]!==233||h[172]!==9||h[173]||h[183]!==1||!version)throw Error();
+  const hash=Array.from(new Uint8Array(await f.slice(-32).arrayBuffer()),x=>x.toString(16).padStart(2,'0')).join('');
+  if(f!==bin.files[0])return;
+  candidate={f,version,hash};put('target','v'+version+' · '+(f.size/1048576).toFixed(2)+' MiB');
+  notice(running&&version<running.version?'不允许降级':'文件头匹配，提交后由屏板验签');ready();
+ }catch{if(f===bin.files[0])notice('文件不匹配，请选择 DialBridge 签名升级包')}
+};
+function upload(f){
+ return new Promise((resolve,reject)=>{
+  const x=new XMLHttpRequest();
+  x.open('POST','/ota/upload');x.timeout=210000;
+  x.setRequestHeader('Content-Type','application/octet-stream');
+  x.upload.onprogress=e=>{if(e.lengthComputable){bar.value=Math.floor(e.loaded/e.total*100);notice(bar.value===100?'等待屏板校验与回读…':'正在上传 '+bar.value+'%')}};
+  x.onload=()=>x.status===200&&x.responseText==='verified'?resolve():reject(Error(x.responseText));
+  x.onerror=x.ontimeout=x.onabort=()=>reject(Error('network'));x.send(f);
+ })
+}
+button.onclick=async()=>{
+ if(button.disabled||!confirm('升级至 v'+candidate.version+'？校验通过后屏板将重启。'))return;
+ const target=candidate;
+ updating=true;cancelRequest();bin.disabled=$('change').disabled=true;ready();
+ document.querySelectorAll('nav button').forEach(b=>b.disabled=true);
+ try{
+  const before=await info();
+  if(target.version<before.version)throw Error('signature');
+  remember({boot:before.boot,hash:target.hash,version:target.version});
+  notice('正在验证升级包…');await upload(target.f);
+  notice('写入与回读校验通过。请重新连接 '+hotspotName()+'，正在确认重启…');
+  for(let n=0;n<24;n++){
+   await new Promise(done=>setTimeout(done,2500));
+   let now;try{now=await info()}catch{continue}
+   if(now.boot===before.boot)continue;
+   if(now.version!==target.version||now.hash!==target.hash)throw Error('mismatch');
+   location.replace('/?boot='+now.boot+'#update');return
+  }
+  throw Error('network')
+ }catch(e){
+  const reasons={'not-ready':'请保持设置页打开，确认电量或外接供电',signature:'签名、版本或型号校验失败',size:'文件大小超出应用分区',transfer:'传输中断或文件摘要错误',target:'不是本屏板固件',verify:'写入后校验失败',mismatch:'启动镜像与目标不一致',network:'尚未确认升级结果。请重新连接 '+hotspotName()+' 后刷新核对'};
+  if(e.message!=='network'&&e.message!=='Failed to fetch')remember(null);
+  notice(reasons[e.message]||'未确认升级成功，请检查供电和连接后重试');
+ }finally{
+  updating=false;bin.disabled=$('change').disabled=false;document.querySelectorAll('nav button').forEach(b=>b.disabled=false);ready();poll()
+ }
+};
+// 改密只在本地热点内提交，密码不写入网址、浏览器本地存储或日志。
+$('credentials').onsubmit=async e=>{
+ e.preventDefault();
+ if(updating||$('change').disabled)return;
+ const old=$('old').value,fresh=$('fresh').value,show=t=>put('changed',t);
+ if(![old,fresh].every(v=>/^[ -~]{8,63}$/.test(v)&&v.trim()===v))return show('请输入 8 至 63 位英文、数字或符号，首尾不能有空格');
+ if(fresh!==$('again').value)return show('两次新密码不一致');
+ if(old===fresh)return show('新密码与当前密码相同');
+ $('change').disabled=true;updating=true;ready();cancelRequest();
+ const ctrl=new AbortController(),limit=setTimeout(()=>ctrl.abort(),9000);
+ try{
+  const r=await fetch('/wifi/password',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:old+'\n'+fresh,signal:ctrl.signal});
+  const reply=await r.text();
+  if(!r.ok||reply!=='saved')return show(reply==='password'?'当前密码不正确':'保存失败，请检查输入');
+  $('credentials').reset();show('已回读确认。请重开屏板 Wi-Fi，用新密码连接 '+hotspotName()+'。')
+ }catch{show('连接中断，未确认保存结果')}
+ finally{clearTimeout(limit);updating=false;$('change').disabled=false;ready();poll()}
+};
+if(location.hash==='#update'||pending())document.querySelectorAll('nav button')[3].click();
+info().catch(()=>put('fw','读取失败，请刷新'));
+setInterval(()=>{if(tab===2&&!document.hidden)clocks()},1000);poll()
+</script></html>
