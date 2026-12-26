@@ -24,15 +24,15 @@ DialBridge 基于 Arduino 开发，使用 LVGL 在 466 × 466 像素的 AMOLED �
 
 本仓库只维护屏板端。P4-3CAN 固件、桌面模拟器和台架测试记录另行管理。界面读数仅供辅助参考，数据是否可用取决于 P4-3CAN 的固件版本、车辆和当前总线状态。
 
-## v86 固件下载
+## v87 固件下载
 
-本版增加屏板运行日志。遇到蓝牙断联或异常重启，可用手机查看并导出记录。详见[查看和导出运行日志](#查看和导出运行日志)。
+本版修正部分车型车辆电量长期停在同一数值的问题，主仪表和极简仪表优先使用电池管理系统的读数。遇到蓝牙断联或异常重启，可用手机查看并导出记录。详见[查看和导出运行日志](#查看和导出运行日志)。
 
 | 使用场景 | 文件 | 操作 |
 | --- | --- | --- |
-| 已有「升级」页，日常更新 | [DialBridge-v86.ota.bin](releases/v86/DialBridge-v86.ota.bin) | 手机或电脑连接屏板热点，在网页上传，保留本地设置 |
-| 新板、恢复安装或从无升级页的版本迁移 | [DialBridge-v86.full.bin](releases/v86/DialBridge-v86.full.bin) | USB 写入地址 `0x0`，**覆盖整片 32 MiB Flash，清除信任记录、热点密码和个人设置** |
-| 文件完整性核对 | [SHA256SUMS](releases/v86/SHA256SUMS) | 对照对应文件的 SHA-256，两个包不可混用 |
+| 已有「升级」页，日常更新 | [DialBridge-v87.ota.bin](releases/v87/DialBridge-v87.ota.bin) | 手机或电脑连接屏板热点，在网页上传，保留本地设置 |
+| 新板、恢复安装或从无升级页的版本迁移 | [DialBridge-v87.full.bin](releases/v87/DialBridge-v87.full.bin) | USB 写入地址 `0x0`，**覆盖整片 32 MiB Flash，清除信任记录、热点密码和个人设置** |
+| 文件完整性核对 | [SHA256SUMS](releases/v87/SHA256SUMS) | 对照对应文件的 SHA-256，两个包不可混用 |
 
 只需选择一种安装方式。点击文件页的下载按钮保存原始二进制文件。仓库中的旧版本保留原始归档，自 v83 起每版同时提供两种固件。这里的版本指屏板，和 P4-3CAN 固件独立。
 
@@ -79,7 +79,7 @@ P4-3CAN 从车辆 CAN 总线读取数据，ESP32-S3 屏板通过 BLE 获取并�
 | [assets](assets/) | 仪表和座椅图源、两段提示音、诊断网页源文件 |
 | [docs/ui](docs/ui/) | 本页引用的完整界面与演示动画 |
 | [tools/assets](tools/assets/) | 修改素材后重新生成固件资源的脚本 |
-| [releases/v86](releases/v86/) | 对应本版的 USB 全量镜像、签名 OTA 包和校验文件 |
+| [releases/v87](releases/v87/) | 对应本版的 USB 全量镜像、签名 OTA 包和校验文件 |
 | [build-release.cmd](build-release.cmd) | 一键编译并生成两种发布固件 |
 | [tools/package-release.py](tools/package-release.py) | 校验全量镜像、调用签名脚本、核对应用内容并归档 |
 | [build-arduino.cmd](build-arduino.cmd) | Windows 编译入口，指定开发板参数和项目库 |
@@ -126,8 +126,8 @@ $esp = (Resolve-Path '..\.DialBridge-local\Arduino15\packages\esp32\tools\esptoo
 确认型号和容量后执行。全量镜像已经合并引导程序、分区表、OTA 初始数据和应用，不再分开写入。
 
 ```powershell
-$dir = '.\releases\v86'
-$file = 'DialBridge-v86.full.bin'
+$dir = '.\releases\v87'
+$file = 'DialBridge-v87.full.bin'
 $bin = Join-Path $dir $file
 $hash = (Get-FileHash -LiteralPath $bin -Algorithm SHA256 -ErrorAction Stop).Hash
 if ((Get-Content "$dir\SHA256SUMS" -ErrorAction Stop) -notcontains "$hash  $file") { throw '文件校验失败' }
@@ -135,7 +135,7 @@ if ((Get-Content "$dir\SHA256SUMS" -ErrorAction Stop) -notcontains "$hash  $file
 if ($LASTEXITCODE -ne 0) { throw '烧录失败' }
 ```
 
-等待写入和校验结束，重启后重新授权。上滑打开「设置」，在三种皮肤下方确认 **v86**。全量安装后热点密码恢复为初始值。
+等待写入和校验结束，重启后重新授权。上滑打开「设置」，在三种皮肤下方确认 **v87**。全量安装后热点密码恢复为初始值。
 
 ## 首次连接和日常操作
 
@@ -194,7 +194,7 @@ if ($LASTEXITCODE -ne 0) { throw '烧录失败' }
 | :---: | :---: |
 | ![核对版本并上传](docs/ui/portal-3.png) | ![更改热点密码](docs/ui/portal-4.png) |
 
-1. **先下载，再连热点。** 将 [v86 签名包](releases/v86/DialBridge-v86.ota.bin) 保存到手机「文件」或电脑本地。OTA 由浏览器上传本地文件，屏板无需联网下载。没有「升级」页的旧版请先通过 USB 全量安装。
+1. **先下载，再连热点。** 将 [v87 签名包](releases/v87/DialBridge-v87.ota.bin) 保存到手机「文件」或电脑本地。OTA 由浏览器上传本地文件，屏板无需联网下载。没有「升级」页的旧版请先通过 USB 全量安装。
 2. 停车后操作，接入外部电源或确认**屏板自身电量至少 30%**。打开屏板 Wi-Fi，保持「设置」页打开并松开手指。手机或电脑连接屏板显示的热点，用浏览器打开 **[http://192.168.8.1/#update](http://192.168.8.1/#update)**。
 3. 点「选择签名固件」，只选 `.ota.bin`。核对当前版本和目标版本，允许同版本重装或升级，禁止网页降级。不要选择 `.full.bin`、编译目录下的裸应用或 P4-3CAN 固件。
 4. 点击「校验并升级」并确认。不要断电、关闭设置、切换网络或离开浏览器。屏板校验签名和机型，分块写入备用分区，再校验应用并从 Flash 回读 SHA-256。全部通过后才切换启动分区。
@@ -214,12 +214,12 @@ if ($LASTEXITCODE -ne 0) { throw '烧录失败' }
 if ($LASTEXITCODE -ne 0) { throw '构建或打包失败' }
 ```
 
-3. 检查 `releases/v<版本号>/`。以 v86 为例：
+3. 检查 `releases/v<版本号>/`。以 v87 为例：
 
 ```text
-releases/v86/
-├── DialBridge-v86.full.bin    USB 从 0x0 写入，32 MiB
-├── DialBridge-v86.ota.bin     网页使用，含 160 字节签名头
+releases/v87/
+├── DialBridge-v87.full.bin    USB 从 0x0 写入，32 MiB
+├── DialBridge-v87.ota.bin     网页使用，含 160 字节签名头
 └── SHA256SUMS                 两个文件的 SHA-256
 ```
 
@@ -247,7 +247,7 @@ USB 串口使用 115200 波特。发送单个大写 `M` 临时关闭功放，发
 | 电机功率 | 胎压页显示前、后电机的功率，单位为 kW。缺失时显示 `-- kW` |
 | 盲区提示 | 按作者 [App 页面包](https://github.com/baicyber/P4can-No-Reboot/releases/latest/download/p4-ui-update.json) v32 的映射读取 `/api/fflab` 的 `left/right`。1 表示有目标，2 表示警示，均在主仪表和极简仪表对应侧显示渐隐红光。0、空值和未知值不触发。采样超过 1.2 秒即熄灭，实际延迟受蓝牙轮询影响。未亮起不能说明侧方安全，请以原车提示和实际观察为准。 |
 | 本次行驶距离、平均与峰值速度（仅内部统计） | 屏板本地计算。不能用作车辆总里程或剩余续航 |
-| 车辆电量、剩余续航 | v66 起通过 BLE 读取 `/api/fflab`。优先使用 `soc`，无效时采用 `socBms ÷ 10`。预计续航取 `km`。台架已确认接口，实车读数待验证 |
+| 车辆电量、剩余续航 | v66 起通过 BLE 读取 `/api/fflab`。v87 起优先使用 `socBms ÷ 10`，原始值缺失或超出 0～1000 时改用 `soc`（0～100）。两者均无效时显示 `--%`。预计续航取 `km`。已实车验证车辆电量显示正常，剩余续航仍待实车核对 |
 | P4-3CAN 运行诊断 | `/api/system/stats`、`/api/system/chip-temp`。芯片温度仅表示 P4-3CAN 自身温度 |
 
 ## 维护依赖和素材

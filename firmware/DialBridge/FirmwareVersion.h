@@ -1,6 +1,6 @@
 #pragma once
 // 设置页、串口、网页和签名工具共用此版本号，升级时只修改这一处。
-#define DIAL_VERSION 86
+#define DIAL_VERSION 87
 // 内层宏把已经展开的数字转换成字符串。
 #define DIAL_STR_INNER(n) #n
 // 外层先展开版本宏，否则会得到宏名本身。

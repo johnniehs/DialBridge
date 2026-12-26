@@ -4,7 +4,7 @@
 
 // 由蓝牙任务独占。车辆电量和续航分别判断，零是有效值，负一表示没有读数。
 struct VehicleEnergy {
-  int soc = -1;          // 优先采用车机显示百分比，缺失时从电池管理系统换算。
+  int soc = -1;          // 两个仪表盘共用的车辆电量百分比，未知时为负一。
   int rangeKm = -1;      // 车端预计剩余公里数，与屏板积分得到的行驶距离无关。
   int pressure[4] = {-1, -1, -1, -1}; // 每轮独立保留毫巴值。
   float frontKw = NAN, rearKw = NAN; // 前后电机独立，负功率不能用作缺失标志。
@@ -54,10 +54,12 @@ struct VehicleEnergy {
     accepted = true;
     frontKw = motorKw(front);
     rearKw = motorKw(rear);
-    if (ui >= 0 && ui <= 100)
-      soc = std::lround(ui);
-    else if (bms >= 0 && bms <= 1000)
+    // 部分车型的 soc 会停在固定值。优先取 socBms，原始单位为 0.1%，先校验再四舍五入。
+    if (bms >= 0 && bms <= 1000)
       soc = std::lround(bms / 10.0);
+    // 只有电池管理系统读数缺失或越界才采用车机百分比。真实的零电量仍然有效。
+    else if (ui >= 0 && ui <= 100)
+      soc = std::lround(ui);
     if (km >= 0 && km <= 9999)
       rangeKm = std::lround(km);
   }
